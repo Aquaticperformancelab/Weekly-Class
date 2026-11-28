@@ -3,7 +3,17 @@
 (function () {
   "use strict";
   const $ = s => document.querySelector(s);
-  const cfg = window.WC_CONFIG || {};
+  const cfg = Object.assign({}, window.WC_CONFIG || {});
+  // Rapikan URL: terima juga ".../rest/v1/", garis miring di akhir, atau alamat dashboard Supabase
+  (function () {
+    let u = String(cfg.supabaseUrl || "").trim();
+    let m = u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+    if (m) u = "https://" + m[1] + ".supabase.co";
+    m = u.match(/^(?:https?:\/\/)?([a-z0-9-]+\.supabase\.(?:co|in))/i);
+    if (m) u = "https://" + m[1];
+    cfg.supabaseUrl = u;
+    cfg.supabaseKey = String(cfg.supabaseKey || "").trim();
+  })();
   const POLL_MS = 30000;
 
   function fail(msg) {
@@ -31,7 +41,7 @@
     out.appendChild(so);
 
     const { data: isCoach, error: ce } = await sb.rpc("wc_is_coach");
-    if (ce) { fail("Database belum disiapkan: " + ce.message + ". Jalankan supabase/1-schema.sql (README, Langkah 2)."); return null; }
+    if (ce) { fail(/invalid path/i.test(ce.message) ? "Alamat Supabase di config.js tidak dikenali (" + cfg.supabaseUrl + "). Isinya harus seperti https://abcdefgh.supabase.co" : /function|schema cache|wc_is_coach/i.test(ce.message) ? "Database belum disiapkan: jalankan supabase/1-schema.sql di project yang sama dengan config.js (README, Langkah 2)." : "Gagal menghubungi database: " + ce.message); return null; }
 
     // ---------- db shim ----------
     const cache = new Map();        // coll -> Map(id -> data)
